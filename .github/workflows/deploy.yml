@@ -1,0 +1,48 @@
+name: Deploy statistics guide to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore source files on the first run
+        shell: bash
+        run: |
+          if [ ! -f mkdocs.yml ]; then
+            unzip -q arielxq-pages-source.zip -d "$RUNNER_TEMP/guide-source"
+            cp -a "$RUNNER_TEMP/guide-source/arielxq.github.io/." .
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add --all
+            git commit -m "Restore complete personalized guide source"
+            git push origin HEAD:main
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the site
+        run: |
+          python -m pip install 'mkdocs-material==9.8.2'
+          mkdocs build --strict --site-dir site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
